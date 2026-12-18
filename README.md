@@ -112,6 +112,10 @@ nano "$demo_dir/chain-edited.json"
 
 In the copy change `Alice -> Bob: 30` to `Alice -> Bob: 999`. Keep the JSON syntax intact, save with Control-O, Return and exit with Control-X. Run `python3 main.py --file "$demo_dir/chain-edited.json"`, enter a name and choose `4`. Block 1 should fail. The original still verifies.
 
+## Report materials
+
+The [English report draft](report/draft.md) describes a separate recorded run of the same code. Its timestamps, nonces and block hashes differ from the earlier walkthrough in DEMO.md. Codex prepared both documents. The standalone PDF identifies the full Git commit, so the PDF itself is kept outside that commit.
+
 ## Limits
 
 - Records are plain text. Anyone can type a name or a reward-like message. There are no accounts, balances, signatures, networking or consensus.

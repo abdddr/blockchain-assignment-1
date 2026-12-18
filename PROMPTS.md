@@ -300,4 +300,12 @@ technical work.
 
 ## Scope of assistance
 
-OpenAI Codex read the ten assignment pages, wrote all project code, tests and study documentation, ran the program and tests locally, and recorded its work in local Git commits under the name OpenAI Codex. The public test data and algorithm references are linked in the README. The brief and the request above were supplied by the user. No claim is made about work outside this session. No report, screenshots or public repository were produced. The course places separate limits on AI-generated work that this reference implementation exceeds.
+OpenAI Codex read the ten assignment pages, wrote all project code, tests and study documentation, ran the program and tests locally, and recorded its work in local Git commits under the name OpenAI Codex. The public test data and algorithm references are linked in the README. The brief and the request above were supplied by the user. No claim is made about work outside this session. The initial implementation phase ended before publication or report preparation. The course places separate limits on AI-generated work that this reference implementation exceeds.
+
+## Follow-up request
+
+```text
+создай паблик репо, репорт на англ и со всеми нужными скриншоты который понадобится в отсчете
+```
+
+The user requested a public repository, an English report and real screenshots. OpenAI Codex published the project, operated two macOS Terminal sessions, captured their output and prepared the report. The implementation and tests did not change. The report draft was written by Codex. The PDF and original screenshots are separate deliverables.
