@@ -15,6 +15,11 @@ class StorageTests(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "chain.json"
 
+    def test_new_subfolder(self):
+        path = self.path.parent / "demo" / "chain.json"
+        state = shared_state(path)
+        self.assertEqual(state, json.loads(path.read_text()))
+
     def test_initialize_only_once(self):
         first = shared_state(self.path)
         self.assertEqual(len(first["blocks"]), 1)

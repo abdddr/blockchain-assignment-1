@@ -42,6 +42,7 @@ def save_state(path, state):
 def shared_state(path=DEFAULT_FILE, action=None, value=None):
     """Read a fresh snapshot. For a change, hold the lock through saving."""
     path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
     # Use a stable lock file because the JSON file itself is replaced on save.
     lock_path = path.with_name(path.name + ".lock")
     with lock_path.open("a") as lock:
