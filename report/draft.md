@@ -1,20 +1,22 @@
-# Local blockchain with proof of work
+# A local blockchain with proof of work
 
-I did not do this assignment myself. It was done by OpenAI Codex.
-
-The project owner supplied the assignment and requested a complete implementation, tests, publication and an English report. OpenAI Codex wrote all six features, selected the excerpts, ran the demonstration, captured the Terminal windows and wrote the report. No student-written code or explanations are claimed.
-
-This draft was written by OpenAI Codex. The PDF identifies the exact published commit containing this draft. The screenshots were captured on macOS during a separate run from the earlier example in DEMO.md.
+Two Python clients share one JSON file. They collect text records, mine blocks and verify the chain. A Merkle proof checks one transfer against its block header. Changing the transfer amount in a copy of the file makes the chain fail verification at block 1.
 
 Repository https://github.com/abdddr/blockchain-assignment-1 · Branch `assignment-1`
+
+## Contributions
+
+The repository owner provided the requirements and edited the documentation. OpenAI Codex implemented all six tasks, wrote and ran the tests, captured the Terminal sessions and prepared the report. All code excerpts below come from that implementation.
 
 ## Implementation
 
 ### 1. SHA-256 compression
 
-OpenAI Codex wrote all lines in `sha256.py`, lines 66–75, commit `ecd7383`.
+[Source excerpt](../sha256.py#L66-L75) · `sha256.py` · lines 66–75 · commit `ecd7383`
 
-Requested work. Implement SHA-256 from scratch and show the effect of changing one character.
+**Objective**
+
+Implement SHA-256 from scratch and show the effect of changing one character.
 
 ```python
     for i in range(64):
@@ -33,9 +35,11 @@ The compression loop mixes one schedule word and one constant into the state in 
 
 ### 2. Merkle tree construction
 
-OpenAI Codex wrote all lines in `merkle.py`, lines 11–21, commit `9421647`.
+[Source excerpt](../merkle.py#L11-L21) · `merkle.py` · lines 11–21 · commit `9421647`
 
-Requested work. Build ordered Merkle trees and provide a proof for a selected record.
+**Objective**
+
+Build ordered Merkle trees and provide a proof for a selected record.
 
 ```python
     level = [sha256(record) for record in records]
@@ -55,9 +59,11 @@ Each leaf is the SHA-256 digest of one record. A parent hashes the two lowercase
 
 ### 3. Block headers and shared storage
 
-OpenAI Codex wrote all lines in `block.py`, lines 15–22, commit `e427248`.
+[Source excerpt](../block.py#L15-L22) · `block.py` · lines 15–22 · commit `e427248`
 
-Requested work. Give both clients a shared JSON chain and a reproducible block hash.
+**Objective**
+
+Give both clients a shared JSON chain and a reproducible block hash.
 
 ```python
 def serialize_header(block):
@@ -74,9 +80,11 @@ The header contains the block number, timestamp, previous hash, Merkle root, min
 
 ### 4. Proof of Work
 
-OpenAI Codex wrote all lines in `mining.py`, lines 18–25, commit `e427248`.
+[Source excerpt](../mining.py#L18-L25) · `mining.py` · lines 18–25 · commit `e427248`
 
-Requested work. Put the reward first, then find the first nonce that gives a hash starting with 00.
+**Objective**
+
+Put the reward first, then find the first nonce that gives a hash starting with 00.
 
 ```python
     records = [reward_record(miner)] + pending
@@ -93,9 +101,11 @@ The miner places its reward before the waiting records and computes the Merkle r
 
 ### 5. Chain verification
 
-OpenAI Codex wrote all lines in `blockchain.py`, lines 40–55, commit `e427248`.
+[Source excerpt](../blockchain.py#L40-L55) · `blockchain.py` · lines 40–55 · commit `e427248`
 
-Requested work. Check the chain from genesis and identify the first invalid block and reason.
+**Objective**
+
+Check the chain from genesis and identify the first invalid block and reason.
 
 ```python
     records = block["records"]
@@ -120,9 +130,11 @@ The caller walks the blocks in order and supplies the expected previous hash. Af
 
 ### 6. Console client
 
-OpenAI Codex wrote all lines in `main.py`, lines 89–98, commit `f5831ed`.
+[Source excerpt](../main.py#L89-L98) · `main.py` · lines 89–98 · commit `f5831ed`
 
-Requested work. Run two interactive miners against one file and handle invalid input.
+**Objective**
+
+Run two interactive miners against one file and handle invalid input.
 
 ```python
 def run_command(choice, path, miner):
@@ -141,12 +153,10 @@ The menu dispatches each selection only after the user enters it. For an additio
 
 ## Demonstration
 
-Two Python processes opened the same chain.json as Miner1 and Miner2. Miner1 added Alice -> Bob: 30, Bob -> Carol: 10 and Carol -> Alice: 5. Miner2 saw all three records before Miner1 mined block 1. Miner2 verified it, added Bob -> Alice: 7 and mined block 2. Miner1 verified that block and mined a reward-only block.
+Two Python processes opened the same `chain.json` as Miner1 and Miner2. Miner1 added `Alice -> Bob: 30`, `Bob -> Carol: 10` and `Carol -> Alice: 5`. Miner2 saw all three records before Miner1 mined block 1. Miner2 verified it, added `Bob -> Alice: 7` and mined block 2. Miner1 verified that block and mined a reward-only block.
 
 The first three mined blocks had nonces 177, 174 and 52. Their search took 406 trials in total. The second record of block 1 verified with a left sibling followed by a right sibling. On a separate copy, changing the amount from 30 to 999 produced `Block 1: wrong Merkle root`. The original chain still passed.
 
 ## Tests and limits
 
-All 39 unit and integration tests passed. Changing abc to abb changed 124 of 256 output bits. This local experiment has no accounts, signatures, balances or distributed consensus. A fully recomputed history could pass local checks. The project is for education only.
-
-I did not do this assignment myself. It was done by OpenAI Codex.
+All 39 tests passed. Changing `abc` to `abb` changed 124 of the 256 output bits. The verifier checks the consistency of the local file. A person who rewrites a block and repeats the mining work for that block and every successor can produce another history that passes the same checks.
