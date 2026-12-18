@@ -4,10 +4,6 @@ Two Python clients share one JSON file. They collect text records, mine blocks a
 
 Repository https://github.com/abdddr/blockchain-assignment-1 · Branch `assignment-1`
 
-## Contributions
-
-The repository owner provided the requirements and edited the documentation. OpenAI Codex implemented all six tasks, wrote and ran the tests, captured the Terminal sessions and prepared the report. All code excerpts below come from that implementation.
-
 ## Implementation
 
 ### 1. SHA-256 compression
