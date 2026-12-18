@@ -1,4 +1,4 @@
-# Written by OpenAI Codex for this educational project.
+
 """Store the whole chain in a single JSON file shared by local clients."""
 
 import fcntl

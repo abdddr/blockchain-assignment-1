@@ -1,4 +1,4 @@
-# Written by OpenAI Codex for this educational project.
+
 """Ordered Merkle trees using lowercase hexadecimal text at every level."""
 
 from sha256 import sha256

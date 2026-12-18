@@ -1,4 +1,4 @@
-# Written by OpenAI Codex for this educational project.
+
 """SHA-256 for UTF-8 text or bytes. Run this file for the avalanche demo."""
 
 MASK = 0xffffffff

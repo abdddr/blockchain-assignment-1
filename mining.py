@@ -1,4 +1,4 @@
-# Written by OpenAI Codex for this educational project.
+
 """Fixed-difficulty Proof of Work."""
 
 from block import block_hash, new_block

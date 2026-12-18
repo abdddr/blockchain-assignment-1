@@ -1,4 +1,4 @@
-# Written by OpenAI Codex for this educational project.
+
 """Interactive client. Run two copies against the same file."""
 
 import argparse

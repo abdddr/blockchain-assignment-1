@@ -1,4 +1,4 @@
-# Written by OpenAI Codex for this educational project.
+
 import unittest
 from copy import deepcopy
 

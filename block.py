@@ -1,4 +1,4 @@
-# Written by OpenAI Codex for this educational project.
+
 """A block is a JSON-compatible dictionary with a six-field header."""
 
 import json

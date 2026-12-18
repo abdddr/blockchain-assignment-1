@@ -1,4 +1,4 @@
-# Written by OpenAI Codex for this educational project.
+
 """Drive real console processes against one temporary file."""
 
 import json

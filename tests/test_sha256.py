@@ -1,4 +1,4 @@
-# Written by OpenAI Codex for this educational project.
+
 import unittest
 
 from sha256 import different_bits, pad_message, rotate_right, sha256

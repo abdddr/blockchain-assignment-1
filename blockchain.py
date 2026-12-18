@@ -1,4 +1,4 @@
-# Written by OpenAI Codex for this educational project.
+
 """Chain operations and first-error verification, independent of the console."""
 
 from block import GENESIS_MESSAGE, HEADER_FIELDS, NO_PREVIOUS, block_hash, genesis_block

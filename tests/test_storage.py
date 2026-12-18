@@ -1,4 +1,4 @@
-# Written by OpenAI Codex for this educational project.
+
 import json
 import unittest
 from pathlib import Path

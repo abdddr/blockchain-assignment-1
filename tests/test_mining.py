@@ -1,4 +1,4 @@
-# Written by OpenAI Codex for this educational project.
+
 import unittest
 
 from block import (GENESIS_MESSAGE, NO_PREVIOUS, block_hash, genesis_block,
