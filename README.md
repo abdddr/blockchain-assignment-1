@@ -2,8 +2,6 @@
 
 A small, local blockchain in Python. Two terminals can add plain text records, mine blocks, verify the chain and check Merkle inclusion proofs using the same JSON file.
 
-**Educational use only.** This program is simplified and unaudited. Never use it for real money, personal information or other real data. OpenAI Codex wrote the Python implementation, including the tree, all tests and these study materials from the supplied brief. The generated files are `sha256.py`, `merkle.py`, `block.py`, `mining.py`, `blockchain.py`, `storage.py`, `main.py`, all Python files under `tests/`, `.gitignore` and the Markdown documents. See [PROMPTS.md](PROMPTS.md) for the user request and scope. This is a reference implementation for study. Course rules about individual work and AI assistance still affect grading.
-
 ## Run on macOS
 
 Use Python 3.9 or later on macOS. The file lock uses the standard Unix `fcntl` module. Nothing needs to be installed with pip. If `python3` is missing, install Python 3 for macOS, then reopen Terminal.
