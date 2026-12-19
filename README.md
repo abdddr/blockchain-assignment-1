@@ -25,9 +25,12 @@ Run these commands from the project root. The tests use memory or temporary fold
 python3 -m unittest discover -v
 python3 -m unittest -v tests.test_console.ConsoleTests.test_two_live_clients_and_tampered_copy
 python3 sha256.py
+python3 sha256.py --demo
 ```
 
-The second command runs the end-to-end test alone. It starts two live clients, drives their menus, mines three blocks, checks an inclusion proof and opens a separate edited copy. The last command compares `abc` and `abb`. One bit of input changes and 124 of the 256 output bits differ for this pair.
+The second command runs the end-to-end test alone. It starts two live clients, drives their menus, mines three blocks, checks an inclusion proof and opens a separate edited copy.
+
+Run `python3 sha256.py`, type a line and press Enter to see its SHA-256 hash. Spaces count, and pressing Enter on an empty line hashes the empty string. The `--demo` option compares `abc` and `abb`. One bit of input changes and 124 of the 256 output bits differ for this pair.
 
 ## Files and six tasks
 

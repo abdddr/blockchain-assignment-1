@@ -1,5 +1,4 @@
-
-"""SHA-256 for UTF-8 text or bytes. Run this file for the avalanche demo."""
+"""Hash one line of UTF-8 text or use --demo for the avalanche demo."""
 
 MASK = 0xffffffff
 
@@ -96,9 +95,19 @@ def different_bits(first_digest, second_digest):
     return bin(difference).count("1")
 
 
-if __name__ == "__main__":
+def avalanche_demo():
     first = sha256("abc")
     second = sha256("abb")
     print("SHA-256 of 'abc':", first)
     print("SHA-256 of 'abb':", second)
     print(f"Changed output bits: {different_bits(first, second)} of 256")
+
+
+if __name__ == "__main__":
+    import sys
+
+    if sys.argv[1:] == ["--demo"]:
+        avalanche_demo()
+    else:
+        text = input("Enter text: ")
+        print("SHA-256:", sha256(text))
