@@ -105,3 +105,20 @@ class ChainTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Insufficient"):
             c.spend("transfer", "Alice", 10, "Bob")
         self.assertEqual(len(c.pending), 1)
+
+    def test_stake_returned_as_pending_change_still_counts(self):
+        c = Chain(deepcopy(self.chain.state()), dict(self.chain.wallet))
+        c.spend("unstake", "Bob", 20)
+        c.spend("unstake", "Victor", 50)
+        c.produce()
+        self.assertEqual(c.book.stakes(), {c.book.resolve("Bob"): 30})
+        self.assertEqual(c.next_validator(), c.book.resolve("Bob"))
+
+    def test_no_pending_change_chains(self):
+        c = Chain(deepcopy(self.chain.state()), dict(self.chain.wallet))
+        c.spend("transfer", "Alice", 5, "Bob")
+        with self.assertRaisesRegex(ValueError, "Insufficient"):
+            c.spend("transfer", "Alice", 5, "Bob")
+        c.produce()
+        c.spend("transfer", "Alice", 5, "Bob")
+        self.assertEqual(len(c.pending), 1)

@@ -80,10 +80,12 @@ class Chain:
     def reserve(self, tx):
         require(type(tx) is dict, "Invalid pending transaction")
         system = "faucet" if tx.get("type") == "faucet" else None
+        # Retain pending change for stake accounting but never spend it early.
+        if system is None and isinstance(tx.get("inputs"), list):
+            for item in tx["inputs"]:
+                if isinstance(item, dict) and isinstance(item.get("id"), str):
+                    require(item["id"] in self.book.seen, "Input is not confirmed")
         self.waiting.apply(tx, system=system)
-        # Pending outputs cannot be spent until their block is confirmed.
-        for i in range(len(tx["outputs"])):
-            del self.waiting.utxo[tx["id"], i]
 
     def queue(self, tx):
         self.reserve(tx)
@@ -100,7 +102,7 @@ class Chain:
         sender = self.book.resolve(name)
         dest = self.book.resolve(recipient) if kind == "transfer" else sender
         key = private_key(self.wallet, sender)
-        tx = self.waiting.payment(kind, sender, dest, amount, key, note)
+        tx = self.waiting.payment(kind, sender, dest, amount, key, note, self.book.utxo)
         return self.queue(tx)
 
     def next_validator(self):

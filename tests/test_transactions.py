@@ -1,7 +1,8 @@
 import unittest
 from copy import deepcopy
 
-from transactions import Ledger, check_format, issue, output, transaction
+from sha256 import sha256
+from transactions import Ledger, check_format, issue, message, output, transaction
 from wallet import create_key, private_key
 
 
@@ -77,3 +78,20 @@ class CoinTests(unittest.TestCase):
         for addr in (self.v, self.a):
             with self.assertRaisesRegex(ValueError, "funded"):
                 self.book.apply(issue("faucet", addr, "Extra"), system="faucet")
+
+    def test_locked_input_cannot_pay_or_stake_again(self):
+        ref = next(r for r, o in self.book.utxo.items() if o["address"] == self.v)
+        for kind in ("stake", "transfer"):
+            tx = transaction(kind, [ref], [output(self.v, 50, kind == "stake")], key=self.vk)
+            with self.assertRaisesRegex(ValueError, "lock state"):
+                self.book.apply(tx)
+
+    def test_reusing_signature_after_editing_note_or_destination(self):
+        for note, receiver in [("other", self.b), ("lunch", self.v)]:
+            original = self.pay()
+            altered = self.book.payment("transfer", self.a, receiver, 30, self.ak, note)
+            altered["timestamp"] = original["timestamp"]
+            altered["id"] = sha256(message(altered))
+            altered["inputs"][0]["signature"] = original["inputs"][0]["signature"]
+            with self.assertRaisesRegex(ValueError, "signature"):
+                self.book.apply(altered)

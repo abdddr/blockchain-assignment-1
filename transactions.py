@@ -108,12 +108,14 @@ class Ledger:
                 totals[addr] = totals.get(addr, 0) + out["amount"]
         return totals
 
-    def payment(self, kind, sender, receiver, amount, key, note=""):
+    def payment(self, kind, sender, receiver, amount, key, note="", confirmed=None):
         require(kind in SPENDS, "Invalid payment type")
         require(positive(amount), "Amount must be a positive integer")
         locked = kind == "unstake"
         refs, total = [], 0
         for ref, out in self.utxo.items():
+            if confirmed is not None and ref not in confirmed:
+                continue
             if out["address"] == sender and out["locked"] == locked:
                 refs.append(ref)
                 total += out["amount"]
