@@ -5,3 +5,9 @@ __pycache__/
 chain*.json
 *.json.lock
 *.json.*.tmp
+# Chain copies and wallets are local runtime data.
+*.json
+*.lock
+*.tmp
+*.wallet
+.data/

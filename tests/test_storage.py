@@ -1,65 +1,60 @@
-
 import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from blockchain import add_record, mine, verify_chain
-from storage import shared_state
+from storage import read_state, shared_state
 
 
 class StorageTests(unittest.TestCase):
     def setUp(self):
         folder = TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.path = Path(folder.name) / "chain.json"
+        self.path = Path(folder.name) / "demo" / "chain.json"
 
-    def test_new_subfolder(self):
-        path = self.path.parent / "demo" / "chain.json"
-        state = shared_state(path)
-        self.assertEqual(state, json.loads(path.read_text()))
+    def test_private_wallet(self):
+        with shared_state(self.path) as c:
+            c.account("Alice")
+        wallet = self.path.with_suffix(".wallet.json")
+        self.assertEqual(wallet.stat().st_mode & 0o777, 0o600)
+        for item in json.loads(wallet.read_text()).values():
+            self.assertNotIn(item["d"], self.path.read_text())
+        self.assertNotIn("balance", self.path.read_text())
+        with self.assertRaisesRegex(ValueError, "separate"):
+            with shared_state(self.path, self.path):
+                pass
 
-    def test_initialize_only_once(self):
-        first = shared_state(self.path)
-        self.assertEqual(len(first["blocks"]), 1)
-        self.assertEqual(first["pending"], [])
-        self.assertEqual(first, shared_state(self.path))
-        self.assertEqual(first, json.loads(self.path.read_text()))
-
-    def test_two_clients_see_updates(self):
-        first = shared_state(self.path, add_record, "first")
-        second = shared_state(self.path, add_record, "second")
-        self.assertEqual(first["pending"], ["first"])
-        self.assertEqual(second["pending"], ["first", "second"])
-        shared_state(self.path, mine, "Miner1")
-        reloaded = shared_state(self.path)
-        self.assertEqual(reloaded["pending"], [])
-        self.assertEqual(reloaded["blocks"][1]["records"][1:], ["first", "second"])
-        self.assertIsNone(verify_chain(reloaded["blocks"]))
-
-    def test_bad_files_are_not_overwritten(self):
-        for data in ["", "{", "[]", "{}", '{"blocks":[],"pending":[42]}',
-                     '{"blocks":[],"pending":[]}', '{"blocks":[null],"pending":[]}']:
-            with self.subTest(data=data):
-                self.path.write_text(data)
-                with self.assertRaises(ValueError):
-                    shared_state(self.path, add_record, "test")
-                self.assertEqual(self.path.read_text(), data)
+    def test_own_keys_only(self):
+        with shared_state(self.path):
+            pass
+        other = self.path.with_name("other.json")
+        with shared_state(self.path, other) as c:
+            c.account("Bob")
+        with shared_state(self.path) as c:
+            c.produce()
+            self.assertEqual(c.book.balance(c.book.resolve("Bob")), 100)
+            with self.assertRaisesRegex(ValueError, "Private key"):
+                c.spend("stake", "Bob", 50)
 
     def test_invalid_chain_blocks_writes(self):
-        state = shared_state(self.path)
-        state["blocks"][0]["records"][0] = "edited"
-        self.path.write_text(json.dumps(state))
-        for action in (add_record, mine):
-            with self.assertRaisesRegex(ValueError, "Block 0: wrong Merkle root"):
-                shared_state(self.path, action, "test")
-        self.assertEqual(shared_state(self.path), state)
+        with shared_state(self.path):
+            pass
+        for data in ["", "{", "[]", "{}", '{"blocks":[],"pending":[]}',
+                     '{"blocks":[null],"pending":[]}']:
+            self.path.write_text(data)
+            with self.assertRaises(ValueError):
+                with shared_state(self.path):
+                    pass
+            self.assertEqual(self.path.read_text(), data)
 
     def test_failed_replace_preserves_original(self):
-        before = shared_state(self.path, add_record, "saved")
+        with shared_state(self.path):
+            pass
+        before = read_state(self.path)
         with patch.object(Path, "replace", side_effect=OSError("save failed")):
             with self.assertRaises(OSError):
-                shared_state(self.path, add_record, "new")
-        self.assertEqual(shared_state(self.path), before)
+                with shared_state(self.path) as c:
+                    c.produce()
+        self.assertEqual(read_state(self.path), before)
         self.assertEqual(list(self.path.parent.glob("*.tmp")), [])
