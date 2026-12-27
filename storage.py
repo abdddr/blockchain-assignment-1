@@ -1,32 +1,39 @@
-
-"""Store the whole chain in a single JSON file shared by local clients."""
-
+"""Shared JSON chain and separate local wallets for macOS and Linux."""
 import fcntl
 import json
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from blockchain import new_chain, valid_text, verify_chain
+from blockchain import Chain
+from transactions import require
+from wallet import check_name, public_key
 
-DEFAULT_FILE = Path(__file__).resolve().with_name("chain.json")
+DEFAULT_FILE = Path("pos-chain.json")
 
 
 def read_state(path):
-    """A missing file is handled separately from a broken existing file."""
-    try:
-        state = json.loads(path.read_text(encoding="utf-8"))
-    except json.JSONDecodeError as error:
-        raise ValueError(f"Invalid JSON at line {error.lineno}, column {error.colno}") from error
-    if not isinstance(state, dict) or not isinstance(state.get("blocks"), list):
-        raise ValueError("Expected a JSON object with a blocks list")
-    pending = state.get("pending")
-    if not isinstance(pending, list) or not all(map(valid_text, pending)):
-        raise ValueError("Expected a pending list of text records")
+    state = json.loads(path.read_text(encoding="utf-8"))
+    require(type(state) is dict and set(state) == {"blocks", "pending"}
+            and type(state["pending"]) is list, "Invalid chain file")
     return state
 
 
+def read_wallet(path):
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    require(type(data) is dict, "Invalid wallet")
+    for addr, entry in data.items():
+        public_key(addr)
+        require(type(entry) is dict and set(entry) == {"name", "d"}, "Invalid wallet entry")
+        check_name(entry["name"])
+        require(isinstance(entry["d"], str) and 0 < int(entry["d"], 16) < public_key(addr)[0],
+                "Invalid wallet key")
+    return data
+
+
 def save_state(path, state):
-    """Finish writing a sibling file before atomically replacing the old one."""
     data = json.dumps(state, ensure_ascii=False, indent=2)
     stream = NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
                                 prefix=path.name + ".", suffix=".tmp", delete=False)
@@ -39,23 +46,25 @@ def save_state(path, state):
         temporary.unlink(missing_ok=True)
 
 
-def shared_state(path=DEFAULT_FILE, action=None, value=None):
-    """Read a fresh snapshot. For a change, hold the lock through saving."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # Use a stable lock file because the JSON file itself is replaced on save.
-    lock_path = path.with_name(path.name + ".lock")
-    with lock_path.open("a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            state = read_state(path)
-        except FileNotFoundError:
-            state = new_chain()
-            save_state(path, state)
-        if action is not None:
-            error = verify_chain(state["blocks"])
-            if error:
-                raise ValueError(f"{error}. File left unchanged")
-            action(state, value)
-            save_state(path, state)
-        return state
+@contextmanager
+def shared_state(path=DEFAULT_FILE, wallet_path=None):
+    path = Path(path).expanduser().resolve()
+    wallet_path = (Path(wallet_path).expanduser().resolve() if wallet_path
+                   else path.with_suffix(".wallet.json"))
+    require(path != wallet_path, "Use a separate wallet file")
+    require(all(p.suffix == ".json" for p in (path, wallet_path)), "Use .json files")
+    with ExitStack() as stack:
+        for target in sorted((path, wallet_path)):
+            target.parent.mkdir(parents=True, exist_ok=True)
+            lock = stack.enter_context(Path(str(target) + ".lock").open("a"))
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        wallet = read_wallet(wallet_path)
+        count = len(wallet)
+        fresh = not path.exists()
+        chain = Chain.start(wallet) if fresh else Chain(read_state(path), wallet)
+        before = len(chain.blocks), len(chain.pending)
+        yield chain
+        if len(wallet) != count:
+            save_state(wallet_path, wallet)
+        if fresh or before != (len(chain.blocks), len(chain.pending)):
+            save_state(path, chain.state())

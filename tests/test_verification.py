@@ -1,82 +1,107 @@
-
 import unittest
 from copy import deepcopy
 
-from block import block_hash
-from blockchain import add_record, mine, new_chain, verify_chain
-from merkle import merkle_root
+from block import block_hash, choose_validator
+from blockchain import Chain, replay, verify_chain
+from sha256 import sha256
+from transactions import issue
 
 
-class VerificationTests(unittest.TestCase):
+class ChainTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        state = new_chain()
-        add_record(state, "Alice -> Bob: 30")
-        mine(state, "Miner1")
-        mine(state, "Miner2")
-        cls.original = state["blocks"]
+        cls.chain = c = Chain.start({})
+        c.account("Alice")
+        c.account("Bob")
+        c.produce()
+        c.spend("transfer", "Alice", 30, "Bob", "lunch")
+        c.produce()
+        c.spend("stake", "Bob", 50)
+        c.produce()
 
     def setUp(self):
-        self.blocks = deepcopy(self.original)
+        self.blocks = deepcopy(self.chain.blocks)
 
-    def test_valid_chain(self):
-        self.assertIsNone(verify_chain(self.blocks))
-        self.assertEqual(self.blocks, self.original)
+    def test_validator_ticket(self):
+        stakes = {"C": 20, "B": 30, "A": 50}
+        for i in range(1, 76):
+            ticket = int(sha256("prev" + str(i)), 16) % 100
+            expected = "A" if ticket < 50 else "B" if ticket < 80 else "C"
+            self.assertEqual(choose_validator("prev", i, stakes), expected)
+        with self.assertRaisesRegex(ValueError, "No active"):
+            choose_validator("prev", 1, {})
 
-    def test_first_error_wins(self):
-        self.blocks[1]["records"][1] = "Alice -> Bob: 999"
-        self.blocks[2]["hash"] = "wrong"
-        self.assertEqual(verify_chain(self.blocks), "Block 1: wrong Merkle root")
+    def test_supply_and_pre_block_stakes(self):
+        victor = self.chain.book.resolve("Victor")
+        self.assertTrue(all(b["validator"] == victor for b in self.blocks[1:]))
+        for i in range(4):
+            book = replay(self.blocks[:i+1])
+            self.assertEqual(sum(o["amount"] for o in book.utxo.values()),
+                             [50, 260, 270, 280][i])
+        self.assertEqual(book.balance(book.resolve("Bob")), 80)
+        self.assertEqual(book.balance(book.resolve("Bob"), True), 50)
 
-    def test_modified_genesis(self):
-        self.blocks[0]["records"] = ["edited"]
-        self.assertEqual(verify_chain(self.blocks), "Block 0: wrong Merkle root")
-        self.blocks[0]["merkle_root"] = merkle_root(["edited"])
-        self.blocks[0]["hash"] = block_hash(self.blocks[0])
-        self.assertEqual(verify_chain(self.blocks), "Block 0: invalid genesis block")
+    def test_wrong_wallet(self):
+        c = Chain(deepcopy(self.chain.state()), {})
+        self.assertEqual(c.blocks, self.blocks)
+        with self.assertRaisesRegex(ValueError, "turn"):
+            c.produce()
+        with self.assertRaisesRegex(ValueError, "Private key"):
+            c.spend("transfer", "Bob", 1, "Alice")
 
-    def test_previous_hash(self):
-        self.blocks[2]["previous_hash"] = "f" * 64
-        self.assertEqual(verify_chain(self.blocks), "Block 2: wrong previous hash")
+    def test_changed_amount(self):
+        self.blocks[2]["transactions"][0]["outputs"][0]["amount"] = 999
+        self.assertIn("Block 2: Transaction ID", verify_chain(self.blocks))
 
-    def test_wrong_number(self):
-        self.blocks[1]["number"] = 4
-        self.assertEqual(verify_chain(self.blocks),
-                         "Block 1: wrong block number (expected 1, found 4)")
+    def test_wrong_signature(self):
+        self.blocks[2]["transactions"][0]["inputs"][0]["signature"] = "0"*128
+        self.assertIn("Block 2: Wrong signature", verify_chain(self.blocks))
 
-    def test_changed_header_or_hash(self):
+    def test_duplicate_spend(self):
+        self.blocks[3]["transactions"].insert(0, self.blocks[2]["transactions"][0])
+        self.assertIn("Block 3: Duplicate", verify_chain(self.blocks))
+
+    def test_wrong_validator(self):
+        self.blocks[3]["validator"] = self.chain.book.resolve("Bob")
+        self.assertIn("Block 3: Wrong validator", verify_chain(self.blocks))
+
+    def test_header(self):
+        for field, value, reason in [("number", True, "number"), ("previous_hash", "", "previous"),
+                                     ("hash", "0"*64, "block hash"), ("merkle_root", "", "Merkle"),
+                                     ("signature", "", "block signature")]:
+            blocks = deepcopy(self.blocks)
+            blocks[1][field] = value
+            self.assertIn(reason, verify_chain(blocks))
         self.blocks[2]["timestamp"] = "changed"
-        self.assertEqual(verify_chain(self.blocks), "Block 2: wrong block hash")
-        self.blocks[1]["hash"] = "00ff"
-        self.assertEqual(verify_chain(self.blocks), "Block 1: wrong block hash")
+        self.blocks[2]["hash"] = block_hash(self.blocks[2])
+        self.assertIn("signature", verify_chain(self.blocks))
 
-    def test_invalid_proof_of_work_with_matching_hash(self):
-        block = self.blocks[2]
-        while block["hash"].startswith("00"):
-            block["nonce"] += 1
-            block["hash"] = block_hash(block)
-        self.assertEqual(verify_chain(self.blocks), "Block 2: invalid Proof of Work (expected 00)")
+    def test_missing_or_extra_reward(self):
+        reward = self.blocks[1]["transactions"].pop()
+        self.assertIn("one reward", verify_chain(self.blocks))
+        self.blocks[1]["transactions"].extend([reward, reward])
+        self.assertIn("one reward", verify_chain(self.blocks))
 
-    def test_bad_reward_even_after_remining(self):
-        block = self.blocks[2]
-        block["records"][0] = "reward -> Miner2: 500"
-        block["merkle_root"] = merkle_root(block["records"])
-        block["nonce"] = 0
-        block["hash"] = block_hash(block)
-        while not block["hash"].startswith("00"):
-            block["nonce"] += 1
-            block["hash"] = block_hash(block)
-        self.assertEqual(verify_chain(self.blocks), "Block 2: wrong miner reward")
+    def test_wrong_reward_destination(self):
+        self.blocks[2]["transactions"][-1] = issue("reward", self.chain.book.resolve("Bob"), "Bob")
+        self.assertIn("Wrong validator reward", verify_chain(self.blocks))
 
-    def test_missing_or_malformed_data(self):
-        self.assertEqual(verify_chain([]), "Block 0: missing genesis block")
-        self.assertEqual(verify_chain([None]), "Block 0: expected a block object")
-        del self.blocks[1]["miner"]
-        self.assertEqual(verify_chain(self.blocks), "Block 1: missing miner")
-        for field, value in [("nonce", -1), ("nonce", True), ("number", False),
-                             ("miner", None), ("records", []), ("records", [33]),
-                             ("timestamp", []), ("records", ["\ud800"])]:
-            with self.subTest(field=field, value=repr(value)):
-                bad = dict(self.original[0])
-                bad[field] = value
-                self.assertTrue(verify_chain([bad]).startswith("Block 0:"))
+    def test_genesis_and_faucet(self):
+        self.assertIn("Block 0", verify_chain([]))
+        self.assertIn("Block 0", verify_chain([None]))
+        genesis = self.blocks[0]
+        genesis["signature"] = ""
+        self.assertIn("Signed genesis", verify_chain(self.blocks))
+        genesis["signature"] = None
+        victor = self.chain.book.resolve("Victor")
+        self.blocks[1]["transactions"].insert(0, issue("faucet", victor, "Test"))
+        self.assertIn("funded", verify_chain(self.blocks))
+
+    def test_pending_cannot_mint_or_reuse(self):
+        c = Chain(deepcopy(self.chain.state()), dict(self.chain.wallet))
+        with self.assertRaisesRegex(ValueError, "issuance"):
+            c.queue(issue("reward", c.book.resolve("Victor"), "Victor"))
+        c.spend("transfer", "Alice", 10, "Bob")
+        with self.assertRaisesRegex(ValueError, "Insufficient"):
+            c.spend("transfer", "Alice", 10, "Bob")
+        self.assertEqual(len(c.pending), 1)
