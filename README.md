@@ -1,126 +1,77 @@
-# Blockchain Assignment 1
+# Accounts and Proof of Stake
 
-A small, local blockchain in Python. Two terminals can add plain text records, mine blocks, verify the chain and check Merkle inclusion proofs using the same JSON file.
+Two Python terminals share one local ledger. Each payment consumes previous outputs. A validator signs the next block using the stake distribution at the end of the previous block.
 
-## Run on macOS
+| Version | Branch | Entry point |
+| --- | --- | --- |
+| Text records and Proof of Work | [assignment-1](https://github.com/abdddr/blockchain-assignment-1/tree/assignment-1) | `python3 main.py` on that branch |
+| Signed transactions and Proof of Stake | [assignment-2](https://github.com/abdddr/blockchain-assignment-1/tree/assignment-2) | `python3 main.py --file live.json` |
 
-Use Python 3.9 or later on macOS. The file lock uses the standard Unix `fcntl` module. Nothing needs to be installed with pip. If `python3` is missing, install Python 3 for macOS, then reopen Terminal.
+The second branch starts at [20bce09](https://github.com/abdddr/blockchain-assignment-1/commit/20bce09e4985bc7a4ea6a2c0b3c685b2ce307998). It imports the original [SHA-256](sha256.py) and [Merkle tree](merkle.py) modules unchanged. The new file format keeps the old chain separate.
 
-Open Terminal in the folder containing `main.py`. In Finder you can drag the folder into Terminal after typing `cd ` and then press Return.
+**Use disposable classroom data only.** The 512-bit textbook RSA example has no secure padding. Local wallets contain unencrypted private keys. The implementation has not been audited. Never use it with real funds, sensitive messages or real credentials.
+
+## Start two clients on macOS or Linux
+
+Python 3.9+ with the standard library is enough. File locking uses POSIX `fcntl`. On Windows use a Linux environment such as WSL.
 
 ```sh
-python3 --version
-python3 main.py
+git clone --branch assignment-2 https://github.com/abdddr/blockchain-assignment-1.git pos-demo
+cd pos-demo
+python3 main.py --file live.json
 ```
 
-Enter a nonempty miner name. The first run creates `chain.json` beside `main.py`. Start the same command in another Terminal window from the same project. The two windows should show the same **Shared path**. The block count includes genesis. An idle window refreshes on its next command.
+Open a second terminal in the same directory and run the last command again. Compare the two absolute paths in the startup messages. The first launch creates Victor with 50 locked coins. Both clients in this example use the same local wallet. Use a new file name for a fresh run.
 
-For a separate dataset use `python3 main.py --file demo/chain.json` in both windows. A relative path supplied this way is relative to the working directory. The client creates missing parent folders. Enter `0` to quit.
+## Reproduce the walkthrough
 
-## Check the implementation
+Type one command at a time at the `pos>` prompt. Switch terminals between rows. Each command rereads the shared file.
 
-Run these commands from the project root. The tests use memory or temporary folders and leave the normal chain untouched.
+| Client | Commands in order | Expected result |
+| --- | --- | --- |
+| Left | `new Alice`, `new Bob`, `create`, `accounts` | Each new account has 100. Victor has 10 available and 50 locked. |
+| Left | `send Alice Bob 30 lunch` | A signed transaction waits for confirmation. |
+| Right | `pending`, then `tx ID` using the printed ID prefix | Status is waiting. The outputs are 30 to Bob and 70 to Alice. |
+| Left | `create`, `accounts`, `send Bob Alice 500` | Alice has 70, Bob has 130 and Victor has 20 available. The last command fails. |
+| Right | `stake Bob 50`, `create`, `accounts`, `send Bob Alice 130` | Bob has 80 available and 50 locked. The last command fails. |
+| Left | `send Bob Victor 12 book`, `send Victor Alice 5 bus`, `create` | Block 4 contains two transfers and one reward. |
+| Either | `block 2`, `block 4`, `proof 2 1`, `account Bob` | Inspect both blocks, check inclusion and review Bob's history. |
+| Either | `turn`, `create`, `blocks` | Repeat until both Bob and Victor appear. Each new block awards 10. |
+| Right | `verify`, `accounts`, `quit` | Replay checks every block. The final total includes locked coins. |
+
+Use `unstake Bob 10` and `create` to return 10 locked coins to the available balance. A validator reward can add another 10. The last active stake cannot be released. Transaction positions in `proof` start at 1. Output indices in transaction references start at 0. Search accepts a full ID or a unique prefix. The account history shows net change including locked coins.
+
+### Run the checks from the shell
 
 ```sh
+python3 signature.py
 python3 -m unittest discover -v
-python3 -m unittest -v tests.test_console.ConsoleTests.test_two_live_clients_and_tampered_copy
-python3 sha256.py
-python3 sha256.py --demo
+python3 checks.py --file live.json
+python3 experiment.py
 ```
 
-The second command runs the end-to-end test alone. It starts two live clients, drives their menus, mines three blocks, checks an inclusion proof and opens a separate edited copy.
+- Enter a message for the RSA round trip and three signature checks. UTF-8 bytes are split into chunks of at most 62 bytes. A leading marker preserves zero bytes. The entire 256-bit SHA-256 digest fits into the 512-bit modulus.
+- The tests cover known answers, signed field changes, input ownership and reuse, pending reservations, staking, the supply rule, disk writes and two concurrent clients.
+- Run the copy checks after confirming a transfer and at least one later block. The script tests an amount edit, repeated spend, invalid signature and wrong validator on separate temporary copies. It rereads the original at the end.
+- The experiment runs in memory. It excludes genesis and the two setup blocks, holds the weights at 50/30/20 for 100 signed blocks and replays all 103 blocks. Fresh keys and times change the results.
 
-Run `python3 sha256.py`, type a line and press Enter to see its SHA-256 hash. Spaces count, and pressing Enter on an empty line hashes the empty string. The `--demo` option compares `abc` and `abb`. One bit of input changes and 124 of the 256 output bits differ for this pair.
+## Files and rules
 
-## Files and six tasks
-
-| Task | Files | What to trace |
-| --- | --- | --- |
-| 1. SHA-256 | [sha256.py](sha256.py) | Padding, word expansion, 64 rounds, digest, changed bits |
-| 2. Merkle tree | [merkle.py](merkle.py) | Ordered leaves, parents, sibling paths and proof verification |
-| 3. Blocks and storage | [block.py](block.py), [storage.py](storage.py), [blockchain.py](blockchain.py) | Genesis, header serialization, queue and shared file |
-| 4. Mining | [mining.py](mining.py), [blockchain.py](blockchain.py) | Reward, nonce search, append and queue clearing |
-| 5. Verification | [blockchain.py](blockchain.py) | Recompute commitments from block 0 and report the first error |
-| 6. Console | [main.py](main.py) | Input, commands, block details and proofs |
-
-The [tests](tests/) directory has one suite for each of hashing, trees, mining, verification, storage and the console. [DEFENSE.md](DEFENSE.md) explains the code in Russian and includes separate exercises. [DEMO.md](DEMO.md) contains a Russian walkthrough with actual terminal excerpts and a screenshot checklist.
-
-### 1. Hashing
-
-The only SHA-256 implementation is in `sha256.py`. It accepts UTF-8 text or bytes, appends the one bit, zeros and a 64-bit big-endian length, then processes 64-byte chunks. Each chunk supplies 16 initial words and 48 expanded words. Eight 32-bit working words are mixed and added to the previous state. Each final word contributes eight lowercase hex digits.
-
-The constants and algorithm follow [RFC 6234, sections 4–6](https://www.rfc-editor.org/rfc/rfc6234). Tests use [published examples](https://di-mgt.com.au/sha_testvectors.html), the assignment values and [NIST CAVS short-message data](https://raw.githubusercontent.com/pyca/cryptography/main/vectors/cryptography_vectors/hashes/SHA2/SHA256ShortMsg.rsp) at 440, 448, 504 and 512 bits. The data are fixed test inputs and outputs. No external code or network access is needed to run the tests.
-
-### 2. Merkle tree and proofs
-
-Hash each record in order. For a pair, hash the concatenated **lowercase hex strings**, a total of 128 ASCII characters. At any odd level wider than one, pair the last hash with itself. A single leaf is already the root. Empty blocks are disallowed.
-
-| Records | Expected root from the assignment |
+| Module | Responsibility |
 | --- | --- |
-| `a, b` | `62af5c3cb8da3e4f25061e829ebeea5c7513c54949115b1acc225930a90154da` |
-| `a, b, c` | `0bdf27bf7ec894ca7cadfe491ec1a3ece840f117989e8c5e9bd7086467bf6c38` |
+| [asymmetric.py](asymmetric.py), [signature.py](signature.py) | RSA, square-and-multiply, extended Euclid, Miller-Rabin, signing and verification |
+| [wallet.py](wallet.py), [storage.py](storage.py) | Public addresses, private exponents, independent file locks and atomic replacements |
+| [transactions.py](transactions.py) | Canonical transaction IDs, inputs, change, locked outputs, balances and issuance |
+| [block.py](block.py), [blockchain.py](blockchain.py) | Stake ticket, construction, replay, signatures, rewards and conservation |
+| [main.py](main.py) | Console, explorer, account history, transaction lookup and Merkle proof |
+| [checks.py](checks.py), [experiment.py](experiment.py), [tests](tests) | Reproducible demonstrations and regression tests |
 
-A proof lists the side and hash of each sibling from the chosen leaf upwards. The creator needs the records. The verifier uses only the selected text, path and trusted root. Try this from the project directory.
+An address encodes the full hexadecimal modulus and public exponent. The console shortens it for display. The shared JSON contains blocks and pending transactions. A default wallet for `live.json` is `live.wallet.json`. Use `--wallet other.json` to isolate keys in a second client. If the selected validator's key is missing, the client names the validator and leaves the block unchanged. Keep wallets local. Losing a wallet loses access to its keys.
 
-```python
-from merkle import merkle_proof, merkle_root, verify_proof
+A transaction ID hashes sorted compact JSON with input references, outputs, type, time and note. Each input signs that same message. The verifier takes the key from the referenced output. Change is a new output. Pending inputs are reserved, and pending change must wait for its own confirmation. Genesis and faucet transactions register names in their notes. They are the only ways to introduce accounts.
 
-records = ["a", "b", "c"]
-path = merkle_proof(records, 2)
-root = merkle_root(records)
-del records
-assert verify_proof("c", path, root)
-assert not verify_proof("edited", path, root)
-```
+The block Merkle tree commits to complete serialized transactions, including signatures. The ticket is SHA-256 of the previous hash followed by the decimal block number, interpreted as a hexadecimal integer and reduced modulo total stake. Sorted addresses own consecutive ticket ranges. The unsigned header includes number, time, previous hash, root and validator. The selected account signs its block hash. Replay checks that all coins sum to 50 + 100 per confirmed faucet + 10 per non-genesis block.
 
-### 3. Blocks and the shared file
+This is a shared local simulation. It has no independent network consensus, trusted external checkpoint, identity verification, password protection or backup service. Creating accounts is unrestricted. The client replays history on each command, so long histories are slow. A snapshot can establish internal consistency only.
 
-The top-level JSON object has `blocks` and `pending` lists. The header has exactly six fields, `number`, `timestamp`, `previous_hash`, `merkle_root`, `miner` and `nonce`. A compact JSON object with sorted keys and literal UTF-8 text fixes the header bytes. The body is `records`. Its root is in the header. The saved `hash` is SHA-256 of the header alone. UTC timestamps are fixed before mining. Block 0 uses 64 zero digits as the previous hash, one classroom message and nonce zero.
-
-Each command reads the latest file. A writer validates the chain, updates a fresh snapshot, writes a temporary file beside the original and replaces the original atomically. A stable `.lock` sidecar coordinates local clients through this sequence, including mining. The lock holds no blockchain data. Leave it in place while the clients run. A malformed file produces an error and is preserved.
-
-### 4. Proof of Work
-
-The first record is the reward, for example `reward -> Miner1: 50`. All queued records follow in order. The miner computes the root once and tries nonce 0, 1, 2 and so on, stopping at the first hash starting with `00`. More leading zeros also satisfy the fixed rule. The block is appended and the pending list is emptied in the same update. With no pending records the reward is the only leaf.
-
-### 5. Verification
-
-Starting from genesis, check the expected position, previous hash, header and record types, recalculated Merkle root, recalculated header hash and the `00` prefix for each mined block. Genesis and the first reward record have additional format checks. The console prints `Blockchain is valid` or a message such as `Block 1: wrong Merkle root`. The number points to the expected chain position even if the stored number is false.
-
-### 6. Two-window example
-
-Use a fresh shared file for these block numbers. The number after a menu item in the table is the answer to its next prompt.
-
-| Window | Input | Expected result |
-| --- | --- | --- |
-| Both | Start as `Miner1` and `Miner2` | Both see one genesis block |
-| Miner1 | Choose `1` three times, entering `Alice -> Bob: 30`, `Bob -> Carol: 10`, `Carol -> Alice: 5` | Three records wait |
-| Miner2 | `2` | Same three records |
-| Miner1 | `3` | Block 1 has four records including the reward |
-| Miner2 | `4`, then `1` with `Bob -> Alice: 7`, then `3` | The chain verifies and Miner2 mines block 2 |
-| Miner1 | `4`, then `3` | Verification succeeds and block 3 has only a reward |
-| Miner2 | `4`, then `5` and block `1` | Four blocks including genesis, plus details of block 1 |
-| Miner2 | `6`, block `1`, record `2` | The path for Alice's record verifies |
-| Both | `0` | Exit |
-
-Block numbers start at zero. Displayed record numbers start at one. To demonstrate corruption safely, run the following in the project folder after this example with the default file.
-
-```sh
-demo_dir=$(mktemp -d)
-cp chain.json "$demo_dir/chain-edited.json"
-nano "$demo_dir/chain-edited.json"
-```
-
-In the copy change `Alice -> Bob: 30` to `Alice -> Bob: 999`. Keep the JSON syntax intact, save with Control-O, Return and exit with Control-X. Run `python3 main.py --file "$demo_dir/chain-edited.json"`, enter a name and choose `4`. Block 1 should fail. The original still verifies.
-
-## Report materials
-
-The [English report draft](report/draft.md) describes a separate recorded run of the same code. Its timestamps, nonces and block hashes differ from the earlier walkthrough in DEMO.md. Codex prepared both documents. The standalone PDF identifies the full Git commit, so the PDF itself is kept outside that commit.
-
-## Limits
-
-- Records are plain text. Anyone can type a name or a reward-like message. There are no accounts, balances, signatures, networking or consensus.
-- A local editor can replace a whole valid history or remove its tail. Re-mining a changed block and every successor can pass local verification. The two-zero rule is deliberately inexpensive.
-- A proof assumes an independently trusted root. Duplicating the last node makes the root of `[a,b,c]` equal to that of `[a,b,c,c]`. The six-field header does not separately commit to the count. This exercise also uses the same hashing format for leaves and internal nodes.
-- Data are held in memory. Updates validate the chain and rewrite the JSON. The file lock serializes writers on one Mac and can delay another command during mining. Manual editors do not honor the lock. Stop editing before resuming clients.
-- Never submit this reference as independent work. Check the course rules before preparing a submission. No public repository or report is created by running the program.
+See [report notes](report/draft-2.md) and [development record](PROMPTS.md).
